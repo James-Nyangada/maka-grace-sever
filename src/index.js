@@ -22,6 +22,7 @@ const analyticsRoutes = require('./routes/analyticsRoutes');
 const invoiceRoutes = require('./routes/invoiceRoutes');
 const bookingVoucherRoutes = require('./routes/bookingVoucherRoutes');
 const reservationVoucherRoutes = require('./routes/reservationVoucherRoutes');
+const quoteLeadRoutes = require('./routes/quoteLeadRoutes');
 
 const app = express();
 
@@ -70,6 +71,7 @@ app.use('/api/analytics', analyticsRoutes);
 app.use('/api/invoices', invoiceRoutes);
 app.use('/api/booking-vouchers', bookingVoucherRoutes);
 app.use('/api/reservation-vouchers', reservationVoucherRoutes);
+app.use('/api/leads', quoteLeadRoutes);
 
 // Root route
 app.get('/', (req, res) => {

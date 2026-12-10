@@ -30,6 +30,22 @@ const BookingSchema = new mongoose.Schema({
   travelDateTo: {
     type: Date,
   },
+  // Quote form v2: travel month (YYYY-MM or 'flexible') instead of exact dates
+  travelMonth: {
+    type: String,
+  },
+  residency: {
+    type: String,
+    enum: ['resident', 'non-resident', null, ''],
+  },
+  // Price estimate shown to the visitor, e.g. "About USD 1,250–1,600 per person"
+  estimateText: {
+    type: String,
+  },
+  leadId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'QuoteLead',
+  },
   adults: {
     type: Number,
     min: 1,

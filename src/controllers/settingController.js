@@ -26,12 +26,21 @@ const updateSettings = async (req, res) => {
     let settings = await Setting.findOne();
 
     if (settings) {
-      // Update existing
-      settings.officeLocation = req.body.officeLocation || settings.officeLocation;
-      settings.phoneNumber = req.body.phoneNumber || settings.phoneNumber;
-      settings.contactPerson = req.body.contactPerson || settings.contactPerson;
-      settings.emailAddress = req.body.emailAddress || settings.emailAddress;
-      settings.workingHours = req.body.workingHours || settings.workingHours;
+      // Update existing. Text fields keep their old value when sent empty;
+      // the optional trust/booking fields may be cleared on purpose.
+      const keepIfEmpty = ['officeLocation', 'phoneNumber', 'contactPerson', 'emailAddress', 'workingHours'];
+      keepIfEmpty.forEach((key) => {
+        if (req.body[key]) settings[key] = req.body[key];
+      });
+
+      const optional = [
+        'whatsappNumber', 'foundedYear', 'licenceNumber', 'licenceAuthority',
+        'reviewRating', 'reviewCount', 'reviewSource', 'replyPromise', 'depositPercent'
+      ];
+      optional.forEach((key) => {
+        if (req.body[key] === undefined) return;
+        settings[key] = req.body[key] === '' ? undefined : req.body[key];
+      });
 
       const updatedSettings = await settings.save();
       res.status(200).json(updatedSettings);

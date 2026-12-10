@@ -43,6 +43,28 @@ const PackageSchema = new mongoose.Schema({
     price: { type: Number },
     priceKSH: { type: Number }
   }],
+  // Structured rate table used for the season / group-size price table and
+  // the booking form's price estimate. Prices are per person.
+  //   season: 'low' (Apr–May), 'mid' (Jan–Mar, Jun, Nov–Dec), 'peak' (Jul–Oct) or 'all'
+  //   tier:   'budget' | 'midrange' | 'luxury'
+  //   priceUSD: non-resident price, priceKES: Kenya resident price
+  rates: [{
+    season: { type: String, enum: ['low', 'mid', 'peak', 'all'], default: 'all' },
+    tier: { type: String, enum: ['budget', 'midrange', 'luxury'], default: 'midrange' },
+    minPax: { type: Number, default: 1, min: 1 },
+    maxPax: { type: Number, default: 1, min: 1 },
+    priceUSD: { type: Number },
+    priceKES: { type: Number },
+  }],
+  // Short package-specific FAQ (also emitted as FAQPage schema on the website)
+  faqs: [{
+    question: { type: String, trim: true },
+    answer: { type: String, trim: true },
+  }],
+  isBestSeller: {
+    type: Boolean,
+    default: false,
+  },
   priceFrom: {
     type: Number,
   },
@@ -113,15 +135,21 @@ const PackageSchema = new mongoose.Schema({
 
 // Pre-save hook to create slug from name and calculate lowest price
 PackageSchema.pre('save', async function(next) {
-  if (this.pricing && this.pricing.length > 0) {
-    const validPrices = this.pricing.map(p => p.price).filter(p => typeof p === 'number' && !isNaN(p));
-    if (validPrices.length > 0) {
-      this.priceFrom = Math.min(...validPrices);
-    }
-    const validPricesKSH = this.pricing.map(p => p.priceKSH).filter(p => typeof p === 'number' && !isNaN(p));
-    if (validPricesKSH.length > 0) {
-      this.priceFromKSH = Math.min(...validPricesKSH);
-    }
+  // Lowest positive price across the simple pricing list and the rate table.
+  // Zero / empty prices are ignored so a package without a real price shows
+  // "Price on request" instead of "$0" or "$undefined".
+  if (this.isNew || this.isModified('pricing') || this.isModified('rates')) {
+    const positive = (v) => typeof v === 'number' && !isNaN(v) && v > 0;
+    const usd = [
+      ...(this.pricing || []).map(p => p.price),
+      ...(this.rates || []).map(r => r.priceUSD),
+    ].filter(positive);
+    const kes = [
+      ...(this.pricing || []).map(p => p.priceKSH),
+      ...(this.rates || []).map(r => r.priceKES),
+    ].filter(positive);
+    this.priceFrom = usd.length ? Math.min(...usd) : 0;
+    this.priceFromKSH = kes.length ? Math.min(...kes) : 0;
   }
 
   if (this.isModified('name') || !this.slug) {

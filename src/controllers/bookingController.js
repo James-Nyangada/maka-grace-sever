@@ -1,4 +1,11 @@
 const Booking = require('../models/Booking');
+const QuoteLead = require('../models/QuoteLead');
+
+// Fields a website visitor may never set on a booking
+const STAFF_ONLY_FIELDS = [
+  'status', 'depositPaid', 'depositAmount', 'paymentMethod', 'paymentReference',
+  'adminNotes', 'confirmationEmailSent', 'adminNotificationSent', '_id', 'createdAt', 'updatedAt'
+];
 const { 
   sendBookingReceivedEmail, 
   sendNewBookingNotification, 
@@ -12,11 +19,31 @@ const {
 // POST /api/bookings (public)
 const createBooking = async (req, res) => {
   try {
+    const { sessionId, ...body } = req.body;
+    STAFF_ONLY_FIELDS.forEach((key) => delete body[key]);
+    if (body.packageId && !/^[a-f0-9]{24}$/i.test(String(body.packageId))) delete body.packageId;
+
     const booking = new Booking({
-      ...req.body,
+      ...body,
       status: 'pending'
     });
+
+    // Link the quote the visitor filled in step by step, and mark it finished
+    if (sessionId && typeof sessionId === 'string') {
+      try {
+        const lead = await QuoteLead.findOne({ sessionId });
+        if (lead) booking.leadId = lead._id;
+      } catch (e) { /* lead tracking must never block a booking */ }
+    }
+
     await booking.save();
+
+    if (booking.leadId) {
+      QuoteLead.findByIdAndUpdate(booking.leadId, {
+        completed: true, bookingId: booking._id, lastStep: 5,
+        fullName: booking.fullName, email: booking.email, phone: booking.phone,
+      }).catch(err => console.error('Failed to mark lead completed:', err));
+    }
 
     // Send emails without blocking the response
     Promise.all([
@@ -95,7 +122,7 @@ const exportBookings = async (req, res) => {
     const bookings = await Booking.find(query).sort({ createdAt: -1 });
 
     const csvLines = [
-      'ID,Full Name,Email,Phone,Nationality,Country,Package,Travel Date From,Travel Date To,Adults,Children,Accommodation,Status,Deposit Paid,Created At'
+      'ID,Full Name,Email,Phone,Nationality,Country,Package,Travel Date From,Travel Date To,Travel Month,Residency,Adults,Children,Accommodation,Estimate,Status,Deposit Paid,Created At'
     ];
 
     bookings.forEach(b => {
@@ -109,9 +136,12 @@ const exportBookings = async (req, res) => {
         `"${b.packageName || ''}"`,
         b.travelDateFrom ? b.travelDateFrom.toISOString().split('T')[0] : '',
         b.travelDateTo ? b.travelDateTo.toISOString().split('T')[0] : '',
+        b.travelMonth || '',
+        b.residency || '',
         b.adults || 0,
         b.children || 0,
         b.accommodationPref || '',
+        `"${(b.estimateText || '').replace(/"/g, "'")}"`,
         b.status || '',
         b.depositPaid ? 'Yes' : 'No',
         b.createdAt ? b.createdAt.toISOString().split('T')[0] : ''

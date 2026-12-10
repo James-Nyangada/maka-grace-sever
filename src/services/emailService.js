@@ -59,15 +59,31 @@ const sendEmail = async ({ to, subject, html }) => {
   }
 };
 
+// "Dates: 12/1/2026 to 12/4/2026", "Travel month: July 2027" or "Flexible"
+const formatTravelDates = (booking) => {
+  if (booking.travelDateFrom) {
+    const from = new Date(booking.travelDateFrom).toLocaleDateString();
+    const to = booking.travelDateTo ? new Date(booking.travelDateTo).toLocaleDateString() : '';
+    return to ? `${from} to ${to}` : from;
+  }
+  if (booking.travelMonth === 'flexible') return 'Flexible';
+  if (booking.travelMonth && /^\d{4}-\d{2}$/.test(booking.travelMonth)) {
+    const [y, m] = booking.travelMonth.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  }
+  return 'Not specified';
+};
+
 const sendBookingReceivedEmail = async (booking) => {
   const html = `
     <p>Dear ${booking.fullName},</p>
     <p>Thank you for choosing Maka Grace Tours and Travel! We have received your booking request for the <strong>${booking.packageName}</strong>.</p>
     <p><strong>Booking Details:</strong></p>
     <ul>
-      <li>Travel Dates: ${new Date(booking.travelDateFrom).toLocaleDateString()} to ${new Date(booking.travelDateTo).toLocaleDateString()}</li>
-      <li>Travellers: ${booking.adults} Adults, ${booking.children} Children</li>
+      <li>Travel: ${formatTravelDates(booking)}</li>
+      <li>Travellers: ${booking.adults || 1} Adults, ${booking.children || 0} Children</li>
       <li>Accommodation: ${booking.accommodationPref || 'Not specified'}</li>
+      ${booking.estimateText ? `<li>Estimate shown: ${booking.estimateText} (final price confirmed in your quote)</li>` : ''}
     </ul>
     <p>Our team will be in touch within 24 hours to proceed with your booking.</p>
     <p>If you have any urgent questions, feel free to reach us via WhatsApp at <strong>+254 705 794 254</strong> or email us at <strong>info@makagracetravel.co.ke</strong>.</p>
@@ -87,7 +103,10 @@ const sendNewBookingNotification = async (booking) => {
     <p><strong>Customer:</strong> ${booking.fullName} (${booking.email})</p>
     <p><strong>Phone:</strong> ${booking.phone}</p>
     <p><strong>Package:</strong> ${booking.packageName}</p>
-    <p><strong>Travel Dates:</strong> ${new Date(booking.travelDateFrom).toLocaleDateString()} to ${new Date(booking.travelDateTo).toLocaleDateString()}</p>
+    <p><strong>Travel:</strong> ${formatTravelDates(booking)}</p>
+    <p><strong>Travellers:</strong> ${booking.adults || 1} adults, ${booking.children || 0} children (${booking.residency || 'residency not given'})</p>
+    <p><strong>Budget:</strong> ${booking.accommodationPref || 'Not specified'}</p>
+    <p><strong>Estimate shown:</strong> ${booking.estimateText || 'None'}</p>
     <p><strong>Special Requests:</strong> ${booking.specialRequests || 'None'}</p>
     <p>Please log in to the admin dashboard to review and confirm this booking.</p>
   `;
@@ -102,7 +121,7 @@ const sendBookingConfirmedEmail = async (booking) => {
   const html = `
     <p>Dear ${booking.fullName},</p>
     <p>Great news! Your payment has been received and your booking for the <strong>${booking.packageName}</strong> is fully confirmed.</p>
-    <p>Your travel dates from <strong>${new Date(booking.travelDateFrom).toLocaleDateString()}</strong> to <strong>${new Date(booking.travelDateTo).toLocaleDateString()}</strong> have been secured.</p>
+    <p>Your travel dates (<strong>${formatTravelDates(booking)}</strong>) have been secured.</p>
     <p>An email or message with final details will be sent to you a day before your booking date.</p>
     <p>We look forward to hosting you!</p>
     <p>Warm regards,<br/>The Maka Grace Team</p>

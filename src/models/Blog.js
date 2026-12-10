@@ -43,7 +43,14 @@ const BlogSchema = new mongoose.Schema({
   views: {
     type: Number,
     default: 0,
-  }
+  },
+  // Package slugs to promote at the end of the post (optional; the website
+  // also auto-matches packages mentioned in the post)
+  relatedPackageSlugs: [{
+    type: String,
+    trim: true,
+    lowercase: true,
+  }],
 }, { timestamps: true });
 
 // Pre-save hook to generate slug
